@@ -34,6 +34,7 @@
 
           :search="search"
           @update:search="updateSearch"
+          @update:focused="onFocusUpdate"
           @update:menu="onMenuUpdate"
           @update:modelValue="onChange"
         >
@@ -199,7 +200,7 @@ export default {
       currentChoicesCount: 0,
       totalChoicesCount: null,
       search: '',
-      init: false,
+      choicesLoaded: false,
       formDataUpdated: false,
     }
   },
@@ -209,9 +210,6 @@ export default {
       this.value = this.field.default
     }
 
-    if (!this.readOnly && this.formType !== 'edit') {
-      this.updateChoices()
-    }
   },
   computed: {
     relatedCategorySchema() {
@@ -312,14 +310,8 @@ export default {
       return this.field.help_text || []
     },
     updateFormData(initFormData) {
-      this.formData = initFormData
+      this.updateFormContext(initFormData)
       this.value = initFormData[this.fieldSlug]
-
-      // Update choices to get display text
-      if (!this.init) {
-        this.init = true
-        this.updateChoices()
-      }
     },
     updateFormContext(formData) {
       this.formData = formData
@@ -333,8 +325,12 @@ export default {
       if (!isOpen) return
       this.refreshChoicesIfFormDataUpdated()
     },
+    onFocusUpdate(focused) {
+      if (focused) this.refreshChoicesIfFormDataUpdated()
+    },
     refreshChoicesIfFormDataUpdated() {
-      if (!this.formDataUpdated) return
+      if (this.apiLoading) return
+      if (this.choicesLoaded && !this.formDataUpdated) return
 
       this.formDataUpdated = false
       this.updateChoices()
@@ -372,8 +368,10 @@ export default {
         this.choices = response.data.records
         this.currentChoicesCount = response.data.current_count
         this.totalChoicesCount = response.data.total_count
+        this.choicesLoaded = true
         this.apiLoading = false
       }).catch(error => {
+        this.choicesLoaded = false
         this.apiLoading = false
 
         const errorResult = this.$handleError(
